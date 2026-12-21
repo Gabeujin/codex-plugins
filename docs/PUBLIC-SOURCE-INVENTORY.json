@@ -927,6 +927,10 @@
       "origin": "public-repository-change"
     },
     {
+      "path": "plugins/computer-use-presenter/runtime/transitions.py",
+      "origin": "public-repository-change"
+    },
+    {
       "path": "plugins/computer-use-presenter/runtime/voices.py",
       "origin": "public-repository-change"
     },
@@ -984,6 +988,10 @@
     },
     {
       "path": "plugins/computer-use-presenter/tests/test_studio_motion.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_transitions.py",
       "origin": "public-repository-change"
     },
     {

@@ -92,9 +92,12 @@ epoch=time.time_ns()-time.monotonic_ns()
 def now():
     return (epoch+time.monotonic_ns())//1000000
 
-def record(folder,name):
+def record(folder,name,top=0,bottom=0):
     overlay()
     cam=Camera(name)
+    top,bottom=int(top),int(bottom)
+    if (top or bottom) and not (cam.browser and 0<top<bottom<=cam.rect[3]//3):
+        raise ValueError("Check browser notice bounds")
     from dialogs import prompt
     decision,_=prompt(title=name)
     if decision!="yes":
@@ -108,7 +111,7 @@ def record(folder,name):
     with (folder/'timeline.jsonl').open('x',encoding='utf8',buffering=1) as log:
         def event(kind,at=None,**data):
             log.write(json.dumps(dict(t=now() if at is None else at,kind=kind,**data))+'\n')
-        event('start',bounds=cam.rect,epoch_ns=epoch)
+        event('start',bounds=cam.rect,epoch_ns=epoch,notice=[top,bottom])
         status='failed'
         try:
             loop(cam,folder,event,start)
@@ -166,6 +169,11 @@ def save_frame(im,folder,n,event):
 def update(cam,folder,seen,cue,visible,event,closer):
     for f in sorted(folder.glob('step*.json')):
         if f in seen: continue
+        # 다른 창에 강조 표시가 뜨지 않도록 원래 창이 다시 활성화될 때까지 보류
+        if u.GetForegroundWindow()!=cam.h:
+            if now()-int(f.stem[4:])>12000:
+                raise RuntimeError("Recording window is not active")
+            break
         seen.add(f)
         if cue:closer.submit(close_cue,cue)
         if visible: event('hidden')
@@ -215,7 +223,7 @@ def step(folder,x,y,w,h,text,context,meaning):
     tmp=stem.with_suffix('.tmp')
     tmp.write_text(json.dumps(data),encoding='utf8')
     tmp.rename(stem.with_suffix('.json'))
-    for i in range(50):
+    for i in range(220):
         time.sleep(.06)
         events=(folder/'timeline.jsonl').read_text(encoding='utf8').splitlines()
         tail=[json.loads(s) for s in events if '"frame"' not in s]

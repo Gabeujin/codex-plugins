@@ -1,6 +1,6 @@
 {
   "name": "computer-use-presenter",
-  "version": "1.0.0-alpha",
+  "version": "1.1.0-alpha",
   "license": "MIT",
   "description": "Windows 화면 시연을 녹화하고 카메라와 강조 효과를 조절해 사용 가이드로 만듭니다.",
   "author": {
