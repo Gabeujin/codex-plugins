@@ -18,7 +18,7 @@
 | **[K-Tech Insight Radar](plugins/k-tech-radar)** | 한국 기술 블로그 조사와 출처 정리 | `0.4.1` |
 | **[KGJ Design](plugins/kgj-design)** | 디자인 시안 비교와 한국어 문안 개선 | `1.9.0` |
 | **[Canvas Web Experiences](plugins/canvas-web-experiences)** | 접근성을 고려한 2D·3D 웹 경험 제작 | `1.7.0` |
-| **[Computer Use Presenter](plugins/computer-use-presenter)** | Windows 화면 시연을 음성과 자막이 있는 영상으로 편집 | `1.0.0-alpha` |
+| **[Computer Use Presenter](plugins/computer-use-presenter)** | Windows 화면 시연을 음성과 자막이 있는 영상으로 편집 | `1.1.0-alpha` |
 | **[Codex Daily Check](plugins/codex-daily-check)** | 브라우저·앱 제어와 알림 기능 점검 | `0.6.0` |
 | **[Session Status](plugins/session-status)** | 채팅 제목에 작업 상태 표시 | `0.3.1` |
 

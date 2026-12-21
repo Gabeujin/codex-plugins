@@ -84,6 +84,8 @@ def apply(frame,index,regions):
         if layer is None:
             tiny=cv.resize(roi,(min(8,max(1,w//48)),min(5,max(1,h//48))),interpolation=cv.INTER_AREA)
             roi[:]=cv.resize(cv.GaussianBlur(tiny,(5,5),1.8),(w,h),interpolation=cv.INTER_LINEAR)
+            if min(w,h)>=48 and cv.Laplacian(roi,cv.CV_32F).var()>12:
+                raise ValueError("Review blur coverage")
         else:roi[:]=layer
 
 def register(folder,plan):

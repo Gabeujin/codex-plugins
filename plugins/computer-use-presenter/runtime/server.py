@@ -7,7 +7,7 @@ from prefs import Conflict,current,parse,save,schema,valid,DEFAULTS,PRESETS
 
 URI="ui://presenter/options-v1.html"
 MIME="text/html;profile=mcp-app"
-VERSION="1.0.0-alpha"
+VERSION="1.1.0-alpha"
 pending={}
 form=False
 

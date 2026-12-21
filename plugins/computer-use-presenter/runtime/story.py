@@ -1,6 +1,6 @@
 """Non-destructive, 60 fps guide editing from recorded client frames."""
 from pathlib import Path
-import motion
+import motion, transitions
 import bisect, hashlib, json, math, os, shutil, subprocess, sys, time
 from functools import lru_cache
 import cv2 as cv
@@ -156,7 +156,7 @@ def direction(s):
 def timed(s,ts):
     c=s["click"]
     yield from segment(s,96,max(s["t"],c-1000),c,"guide")
-    yield from segment(s,30,c,c,"press","click")
+    yield from segment(s,30 if "input" in s else 12,c,c,"press","click")
     end=s.get("input",c)
     last=end
     if "input" in s:
@@ -173,8 +173,8 @@ def timed(s,ts):
             for a,b in zip([c]+changes,changes+[end]):
                 if b>a:yield from segment(s,min(32,max(1,round((b-a)*.06))),a,b,"typing")
     stop=min(s["observed"],max(end+1450,last))
-    yield from segment(s,87,last,stop,"change","input" if "input" in s else "")
-    yield from segment(s,max(110,round((.55+len(s.get("result",""))/6)*FPS*s["options"]["speed"])),stop,s["observed"],"result")
+    yield from segment(s,96,last,stop,"change","input" if "input" in s else "")
+    yield from segment(s,max(110,round((.45+len(s.get("result",""))/8.2)*FPS*s["options"]["speed"])),stop,s["observed"],"result")
 
 def choreograph(rows,ss,w,h):
     def rest(s):
@@ -588,7 +588,11 @@ def encode(dest,folder,rows,ss,w,h,regions):
 
 def stream(pipe,folder,rows,ss,W,H,regions):
     import moderation
-    last=None
+    @lru_cache(4)
+    def load(index):
+        raw=cv.imread(str(folder/("%06d.png"%index)))
+        moderation.apply(raw,index,regions)
+        return raw
     cached=None
     # 자막이 바뀌는 시점에만 글자와 배경을 다시 그려 같은 장면의 렌더링 비용 절감
     subs={c["start"]:c for c in captions(rows,ss)}
@@ -599,18 +603,26 @@ def stream(pipe,folder,rows,ss,W,H,regions):
             if layer.shape[0]>H*.23:raise ValueError("Split long caption")
             cached=None
         if i==cue["end"]:cached=None
-        if last!=r["image"]:
-            last=r["image"]
-            raw=cv.imread(str(folder/("%06d.png"%last)))
-            moderation.apply(raw,last,regions)
+        last=r["image"]
+        raw=load(last)
+        if "scroll" in r:
+            raw=transitions.translate(raw,load(r["scroll"][1]),r["scroll"])
         still=(r.get("local",-1)>=196 and not any(key in r for key in ("graphic","note","ending")))
-        key=(last,r["step"],*r["camera"],r.get("cursor"),r.get("opacity")) if still else None
+        key=(last,r["step"],*r["camera"],r.get("cursor"),r.get("opacity")) if still and "scroll" not in r else None
         if key is None or key!=cached:
             s=ss[r["step"]-1]
             image=compose(raw,r,s,W,H)
+            # 카메라 확대와 이동을 반영한 뒤 녹화 알림줄만 제거
+            start,stop=s.get("notice",[0,0])
+            if stop and "note" not in r:
+                z,_,offset=r["camera"]
+                a,b=[max(0,min(H,round((v*z-offset)*W/raw.shape[1]))) for v in (start,stop)]
+                if b>a:
+                    image[a:H-b+a]=image[b:].copy()
+                    image[H-b+a:]=(56,32,12)
             if i<cue["end"] and "note" not in r:
                 top=s["y"]+s["height"]/2>raw.shape[0]*.78
-                margin=round(H*.045)
+                margin=round(H*.077 if stop else H*.045)
                 paste(image,layer,(W-layer.shape[1])//2,margin if top else H-margin-layer.shape[0],1)
         cached=key
         pipe.write(memoryview(image))
@@ -675,7 +687,27 @@ def captions(rows,ss):
         cues[-1]["end"]=max(cues[-1]["start"]+1,len(rows)-sum("ending" in r and "note" not in r for r in rows))
     return cues
 
-def soundtrack(out,rows,ss,plan=None,choose=False):
+def pace_voice(out,rows,ss):
+    import providers,wave
+    # 자막을 먼저 읽어 실제 음성 길이를 측정한 뒤 짧은 장면에만 여유 시간 추가
+    cues=[c for c in captions(rows,ss) if c["voice"]]
+    if providers.render(out,cues,None,ffmpeg())!="Windows":raise ValueError("Local speech unavailable")
+    for i,c in reversed(list(enumerate(cues))):
+        with wave.open(str(out/("line%d.wav"%i))) as f:
+            seconds=f.getnframes()/f.getframerate()
+        extra=math.ceil(seconds*FPS/1.16)+10-(c["end"]-c["start"])
+        end=c["end"]
+        # 마지막 설명이 끝나면 반복되는 정지 화면만 줄이고 커서가 사라지는 구간은 보존
+        if rows[end-1]["phase"]=="outro" and not ss[-1]["options"]["labels"]:
+            count=min(130,max(0,-extra),sum(r["phase"]=="outro" for r in rows)-1)
+            if count:del rows[end-count:end]
+        if extra>0:
+            rows[end:end]=[dict(rows[end-1],event="") for _ in range(extra)]
+    for i,r in enumerate(rows):r["base"]=i
+    return cues
+
+
+def soundtrack(out,rows,ss,plan=None,choose=False,prepared=None):
     import wave,providers,voices
     rate=22050
     cues=captions(rows,ss)
@@ -699,7 +731,12 @@ def soundtrack(out,rows,ss,plan=None,choose=False):
     lines=[c for c in cues if c["voice"]]
     if not lines:return
     # 수동 선택은 이번 재합성에만 적용하며 거절하면 기본 음성도 만들지 않는다.
-    if choose:
+    if prepared is not None:
+        selected="Windows"
+        for cue,original in zip(lines,prepared,strict=True):
+            if cue["text"]!=original["text"]:raise ValueError("Narration changed")
+            for key in ("profile","provider","model","speaker","rate"):cue[key]=original[key]
+    elif choose:
         texts=[c["text"] for c in lines]
         decision=voices.choose(texts,out)
         if not decision:return
@@ -731,10 +768,15 @@ def soundtrack(out,rows,ss,plan=None,choose=False):
         if len(raw)>cap*2:
             raw=subprocess.check_output([ffmpeg(),"-loglevel","error","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-af","atempo=%.5f"%(len(raw)/(2*cap)*1.04),"-f","s16le","-"],input=raw,**flags)
         if len(raw)>2*cap:raise ValueError("Speech exceeds scene")
+        # 자막마다 음성 크기를 맞추고 16비트 샘플 경계에 맞춰 삽입
+        wave_data=np.frombuffer(raw,dtype="<i2").astype(float)
+        level=np.sqrt(np.mean(wave_data**2))
+        gain=min(4,4250/max(1,level),27000/max(1,np.abs(wave_data).max()))
+        raw=np.clip(wave_data*gain,-32767,32767).astype("<i2").tobytes()
         track[2*start:2*start+len(raw)]=raw
         c.update(firstSample=start,lastSample=start+len(raw)//2)
     write(out/"speech.json",dict(rate=rate,cues=cues,provider=selected))
-    subprocess.run([ffmpeg(),"-loglevel","error","-n","-i","guide.mp4","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-i","guide.srt","-map","0:v","-map","1:a","-map","2:s","-c:v","copy","-c:a","aac","-b:a","96k","-c:s","mov_text","-metadata:s:s:0","language=kor","-disposition:s:0","0","-metadata:s:a:0","language=kor","-movflags","+faststart","narrated.mp4"],input=track,check=True,**flags)
+    subprocess.run([ffmpeg(),"-loglevel","error","-n","-i","guide.mp4","-f","s16le","-ar",str(rate),"-ac","1","-i","-","-i","guide.srt","-map","0:v","-map","1:a","-map","2:s","-c:v","copy","-c:a","aac","-af","aresample=48000,alimiter=limit=0.70:level=0:latency=1","-b:a","128k","-c:s","mov_text","-metadata:s:s:0","language=kor","-disposition:s:0","0","-metadata:s:a:0","language=kor","-movflags","+faststart","narrated.mp4"],input=track,check=True,**flags)
 
 def check_motion(report,rows,ss,folder):
     # 커서나 확대 효과로 생긴 움직임을 제외하고 원본에서 클릭 전후의 변화 확인
@@ -768,29 +810,60 @@ def verify_output(out,rows,ss):
             raise ValueError("Check resolution, frame rate and duration")
     finally:
         video.release()
-    audio=subprocess.check_output([ffmpeg(),"-v","error","-xerror","-i",str(path),"-map","0:a","-f","s16le","-"])
+    audio=subprocess.check_output([ffmpeg(),"-v","error","-xerror","-i",str(path),"-map","0:a","-ar","22050","-f","s16le","-"])
     pcm=np.frombuffer(audio,dtype="<i2")
+    levels=[]
     for cue in captions(rows,ss):
         if not cue["voice"]:continue
         samples=pcm[round(cue["start"]*22050/FPS):round(cue["end"]*22050/FPS)]
         if np.count_nonzero(np.abs(samples.astype(float))>100)<1102:raise ValueError("Missing speech")
+        levels.append(float(20*np.log10(np.sqrt(np.mean(samples.astype(float)**2))/32768)))
     # 완성된 MP4에서 자막을 다시 추출해 합성에 사용한 대사와 순서대로 대조
     cmd=[ffmpeg(),"-v","error","-xerror","-i",str(path)]
     sub=subprocess.check_output(cmd+["-map","0:s:0","-f","srt","-"]).decode("utf8")
     if sub.splitlines()[2::4]!=[c["text"] for c in captions(rows,ss)]:raise ValueError("Subtitle mismatch")
-    subprocess.run(cmd+["-map","0:v","-f","null","-"],check=True)
+    embedded=sub.replace("\r","").strip()
+    def timing(text):
+        return [int(v[:2])*3600000+int(v[3:5])*60000+int(v[6:8])*1000+int(v[9:]) for line in text.splitlines() if " --> " in line for v in line.split(" --> ")]
+    original=timing((out/"guide.srt").read_text("utf-8-sig"))
+    actual=timing(embedded)
+    if len(original)!=len(actual) or any(abs(a-b)>1 for a,b in zip(original,actual)):
+        raise ValueError("Subtitle timing mismatch")
+    import re
+    analysis=subprocess.run([ffmpeg(),"-hide_banner","-xerror","-i",str(path),"-af","ebur128=peak=true","-f","null","-"],stderr=subprocess.PIPE,check=True)
+    summary=analysis.stderr.decode(errors="replace").split("Summary:")[-1]
+    peak=float(re.search(r"Peak:\s+([-\d.]+) dBFS",summary)[1])
+    loudness=float(re.search(r"I:\s+([-\d.]+) LUFS",summary)[1])
+    if peak>-1 or not -26<=loudness<=-12:raise ValueError("Narration level outside range")
+    write(out/"accessibility.json",dict(peak=peak,lufs=loudness,levels=levels,subtitles=len(captions(rows,ss))))
     return path
 
-def export(folder,out,source_hash,ss,rows,data,parent,edits):
+def export(folder,out,source_hash,ss,rows,data,parent,edits,expected=None):
     import moderation
     regions,review_file,review_hash=moderation.load(folder,source_hash,data)
+    if expected and review_hash!=expected:raise ValueError("Moderation plan changed")
+    for s in ss:s["notice"]=data[0].get("notice",[0,0])
     layout(rows,ss,*data[0]["bounds"][2:])
     preflight(rows,*data[0]["bounds"][2:])
     out.mkdir(parents=True,exist_ok=False)
+    prepared=None
+    if parent is None and ss[0]["options"]["narration"]:
+        try:
+            prepared=pace_voice(out,rows,ss)
+        except (OSError,ValueError,subprocess.SubprocessError) as exc:
+            write(out/"audio-error.json",dict(error=type(exc).__name__))
+            raise
     start=data[0]["t"]
     cuts=group(rows,ss,start)
     report=inspect_frames(rows,ss,*data[0]["bounds"][2:])
     check_motion(report,rows,ss,folder)
+    report["scrollFrames"]=sum("scroll" in r for r in rows)
+    report["maskRegions"]=len(regions)
+    for r in rows:
+        if r.get("event")!="click":continue
+        s=ss[r["step"]-1]
+        if any(a<=r["image"]<=b and x<=s["x"]<x+w and y<=s["y"]<y+h for a,b,x,y,w,h,*_ in regions):
+            report["issues"].append([s["id"],"mask covers click"])
     write(out/"quality.json",report)
     if report["issues"]:raise ValueError("Review quality.json before rendering")
     write(out/"frames.json",rows)
@@ -812,7 +885,7 @@ def export(folder,out,source_hash,ss,rows,data,parent,edits):
         intervals[-1]["end"]=i+1
     write(out/"motion.json",dict(fps=FPS,steps=effects,intervals=intervals))
     try:
-        soundtrack(out,rows,ss)
+        soundtrack(out,rows,ss,prepared=prepared)
         if ss[0]["options"]["narration"]:video=verify_output(out,rows,ss)
     except (OSError,ValueError,subprocess.SubprocessError) as exc:
         write(out/"audio-error.json",dict(error=type(exc).__name__))
@@ -844,11 +917,14 @@ def finish(folder,out,marks,prefs,overrides):
         s["options"]=valid({**DEFAULTS,**prefs,**change})
         if min(s["width"],s["height"])<=0:raise ValueError("Target dimensions")
     rows=base_plan(ss,frames,data)
-    export(folder,out,hashes,ss,rows,data,None,[])
+    import moderation
+    regions,_,review=moderation.load(folder,hashes,data)
+    transitions.plan(folder,rows,ss,frames,regions)
+    export(folder,out,hashes,ss,rows,data,None,[],review)
 
 def revise(old,out,edits):
     doc=read(old/"story.json")
-    if not edits or doc["fps"]!=FPS or doc.get("renderer_sha256") not in (digest(Path(__file__)),"ed35b0f38f62fdb90ea1bb404e1943a0512e3707ae7c9d79a29b6d8fef79b5ab","ae88c90ecc86fd6e48bc6ed490ec5b9f3cdea4ead2caf6895cbb917de80a1632","e29b1c19e29787348b28116cd3779e062b42c41d3fab1ae933d6c9fd7da0b365","af28e2e0b8384f125181ebd21a1c9ac34867fb0466b1713cc3d54c99f47565a0","f4f8e1684bee9bd479c62979885a4b1ab788d3a992b9218082ae6ad6ad7a5771","56970152e1cdf45e7894daa81acbc00ed5c3c6823cd04ab0a63c495c238a0924","4564af22f9c66f5252b4898dc2a5636e3f8422cd6c0748fc005ee0fab5be3f69","1d4667c8857727721ccb55156f908072fe6e213da606586e157e22e056c5b0bc","ed3aa7eff698f1e4d394ecde469255df4744037ef9324a77ff9f13d8c2484ba1"):raise ValueError("Empty edit or unsupported version")
+    if not edits or doc["fps"]!=FPS or doc.get("renderer_sha256") not in (digest(Path(__file__)),"6b1e29cd5081f37f9cd668983b2f6bb3225efc1a0620a70c0c7f58650bf595f7","ed35b0f38f62fdb90ea1bb404e1943a0512e3707ae7c9d79a29b6d8fef79b5ab","ae88c90ecc86fd6e48bc6ed490ec5b9f3cdea4ead2caf6895cbb917de80a1632","e29b1c19e29787348b28116cd3779e062b42c41d3fab1ae933d6c9fd7da0b365","af28e2e0b8384f125181ebd21a1c9ac34867fb0466b1713cc3d54c99f47565a0","f4f8e1684bee9bd479c62979885a4b1ab788d3a992b9218082ae6ad6ad7a5771","56970152e1cdf45e7894daa81acbc00ed5c3c6823cd04ab0a63c495c238a0924","4564af22f9c66f5252b4898dc2a5636e3f8422cd6c0748fc005ee0fab5be3f69","1d4667c8857727721ccb55156f908072fe6e213da606586e157e22e056c5b0bc","ed3aa7eff698f1e4d394ecde469255df4744037ef9324a77ff9f13d8c2484ba1"):raise ValueError("Empty edit or unsupported version")
     for name in ("frames.json","timeline.json","guide.mp4"):
         if digest(old/name)!=doc["sha256"][name]:raise ValueError("Changed parent "+name)
     folder=old.parent/"take"
