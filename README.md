@@ -1,22 +1,31 @@
-# Codex plugins by Gabeujin
+<div align="center">
 
-**기술을 조사하고, 제품을 설계하고, 웹으로 구현하세요.**
+<sub>GABEUJIN　 /　 OPEN SOURCE</sub>
 
-필요한 도구만 골라 설치하는 MIT 오픈소스 Codex 플러그인 모음입니다.
+# Codex Plugins
 
-[설치](#설치) · [첫 요청](#첫-요청) · [업데이트](#업데이트) · [개발과 검증](#개발과-검증)
+**조사부터 설계, 구현, 화면 시연까지**<br>
+필요한 작업에 맞춰 하나씩 설치하는 여섯 가지 플러그인
 
-## 어떤 플러그인이 필요한가요?
+[플러그인 선택](#플러그인-선택)　·　[설치](#설치)　·　[첫 요청](#첫-요청)　·　[업데이트](#업데이트)　·　[개발과 검증](#개발과-검증)
 
-| 하고 싶은 일 | 플러그인 | 버전 |
-| --- | --- | --- |
-| 한국 기술 블로그를 조사하고 출처와 변경 내용을 정리하기 | [K-Tech Insight Radar](plugins/k-tech-radar) | 0.4.1 |
-| 디자인 후보를 비교하고 화면·모션·한국어 문안을 다듬기 | [KGJ Design](plugins/kgj-design) | 1.9.0 |
-| 접근성과 대체 화면을 갖춘 2D·3D·지도 경험 만들기 | [Canvas Web Experiences](plugins/canvas-web-experiences) | 1.7.0 |
-| Codex의 브라우저·앱 조작·알림 기능을 점검하기 | [Codex Daily Check](plugins/codex-daily-check) | 0.6.0 |
-| 채팅 제목에 실제 작업 상태를 표시하기 | [Session Status](plugins/session-status) | 0.3.1 |
+</div>
 
-다섯 플러그인은 각각 사용할 수 있습니다. Session Status 0.3.1은 추천 모델의 Y/N 선택과 작업 계층·모델 권고·부모 보고 흐름을 포함하며, 기존 태그의 릴리스 묶음은 **v0.13.0**입니다. [변경 내역](docs/RELEASE-NOTES-0.13.0.md)을 확인하세요.
+## 플러그인 선택
+
+| 플러그인 | 주요 작업 | 버전 |
+| :--- | :--- | ---: |
+| **[K-Tech Insight Radar](plugins/k-tech-radar)** | 한국 기술 블로그 조사와 출처 정리 | `0.4.1` |
+| **[KGJ Design](plugins/kgj-design)** | 디자인 시안 비교와 한국어 문안 개선 | `1.9.0` |
+| **[Canvas Web Experiences](plugins/canvas-web-experiences)** | 접근성을 고려한 2D·3D 웹 경험 제작 | `1.7.0` |
+| **[Computer Use Presenter](plugins/computer-use-presenter)** | Windows 화면 시연을 음성과 자막이 있는 영상으로 편집 | `1.0.0-alpha` |
+| **[Codex Daily Check](plugins/codex-daily-check)** | 브라우저·앱 제어와 알림 기능 점검 | `0.6.0` |
+| **[Session Status](plugins/session-status)** | 채팅 제목에 작업 상태 표시 | `0.3.1` |
+
+> **Windows 전용 · Computer Use Presenter**<br>
+> 실제 클릭과 화면 전환을 녹화합니다. [환경 준비](plugins/computer-use-presenter#처음-사용할-때) · [녹화 자료 관리](plugins/computer-use-presenter/PRIVACY.md)
+
+이 목록은 기본 브랜치 기준입니다. [기존 배포판 v0.13.0](docs/RELEASE-NOTES-0.13.0.md)에는 Presenter가 포함되지 않습니다.
 
 ## 설치
 
@@ -34,6 +43,7 @@ codex plugin add kgj-design@gabeujin-plugins
 codex plugin add canvas-web-experiences@gabeujin-plugins
 codex plugin add codex-daily-check@gabeujin-plugins
 codex plugin add session-status@gabeujin-plugins
+codex plugin add computer-use-presenter@gabeujin-plugins
 ```
 
 설치 후 **새 Codex 작업**에서 사용하세요. CLI에 명령이 없다면 지원 버전으로 업데이트하거나 Plugins 화면을 확인하세요. 설치만으로 데모 서버나 정기 수집이 시작되지는 않습니다.
@@ -47,15 +57,19 @@ codex plugin add session-status@gabeujin-plugins
 
 ## 첫 요청
 
-처음에는 작은 작업 하나로 동작을 확인하세요.
+### Computer Use Presenter · 화면 시연
 
-**K-Tech Insight Radar — 출처를 남기는 조사**
+> 공개된 예제 화면에서 메뉴를 하나씩 클릭하고 각 화면의 기능을 설명하는 한국어 가이드 영상을 만들어 주세요.
+
+녹화할 창을 확인한 후 직접 시작을 승인하세요. 영상과 자막은 로컬에 저장됩니다.
+
+### K-Tech Insight Radar · 출처를 남기는 조사
 
 > K-Tech Radar의 소스 상태를 읽기 전용으로 확인해줘. 카탈로그가 비어 있으면 알려주고, 수집은 아직 실행하지 마.
 
 배포 패키지에는 기사 데이터가 없습니다. 기존 사용자 데이터가 없으면 빈 카탈로그로 시작합니다. 이후 수집을 요청하면 외부 사이트에 접근합니다. 네트워크 없는 가상 예제는 소스 체크아웃에서 `node plugins/k-tech-radar/scripts/offline-demo.mjs`로 실행할 수 있습니다. 가상 결과는 실제 인용으로 사용하지 마세요.
 
-**KGJ Design — 제품에 맞는 디자인**
+### KGJ Design · 제품에 맞는 디자인
 
 KGJ Design 1.9.0은 학습이 허용된 작업에서 개인 인사이트를 적재하고 다음 작업에서 프로젝트별로 재사용합니다. [개인 인사이트 구조와 사용 범위](docs/KGJ-PERSONAL-INSIGHTS.md)를 참고하세요.
 
@@ -67,13 +81,13 @@ UI R&D는 초안 비교부터 시작합니다. 각 관점은 20점, 총점은 10
 
 UI/UX 참고 자료가 필요하면 [Forma 레퍼런스](https://forma-design-wiki.potato93.chatgpt.site/references/)와 [용어 사전](https://forma-design-wiki.potato93.chatgpt.site/glossary/)을 먼저 고려합니다. 선택 자료이며, 수치·기술 사양은 해당 공식 출처로 확인합니다.
 
-**Canvas Web Experiences — 조작할 수 있는 웹 경험**
+### Canvas Web Experiences · 조작할 수 있는 웹 경험
 
 > Canvas Web Experiences로 작은 회전 3D 스타터를 만들어줘. 키보드 조작과 WebGL 미지원 대체 화면을 포함하고 실제 확인한 동작을 알려줘.
 
 스타터는 `2d`, `3d`, `map-diagram`을 지원합니다. 큰 데모는 안정 DOM 경로에서 시작합니다. 실험적인 HTML-in-Canvas는 별도 선택과 검증이 필요합니다.
 
-**Codex Daily Check — 현재 환경의 기능 점검**
+### Codex Daily Check · 현재 환경의 기능 점검
 
 > Codex Daily Check로 인앱 브라우저와 실제 Chrome, Computer Use를 5분 목표로 점검해줘. 실패하면 공식 문서로 확인하고 안전하게 정상화해줘. CLI 업데이트는 명령어만 알려줘.
 
@@ -81,7 +95,7 @@ Windows 중심의 진단입니다. 5분은 목표이며 완료 시간을 보장�
 
 공유할 때는 선택형 `share` 명령으로 자유 입력·경로·시스템 정보가 빠진 별도 요약을 만드세요. 원본 보고서는 로컬에 유지합니다. [사용 방법](plugins/codex-daily-check/README.md)을 참고하세요.
 
-**Session Status — 제목에서 작업 상태 확인**
+### Session Status · 제목에서 작업 상태 확인
 
 > Session Status로 이 채팅의 상태를 제목에 표시해줘. 주제는 유지하고 완료 상태는 결과를 확인한 경우에만 붙여줘.
 
@@ -134,4 +148,4 @@ node scripts/verify-release.mjs
 
 코드는 [MIT 라이선스](LICENSE)입니다. 외부 기사·이미지·브랜드의 권리는 각 출처의 고지를 따릅니다. 이 저장소는 GitHub 커뮤니티 배포 경로이며 OpenAI 공식 Directory 등록과는 별개입니다.
 
-English: Five independent MIT Codex plugins for Korean tech research, product design, accessible Canvas experiences, Codex diagnostics, and evidence-based chat status prefixes. Install only what you need, start a fresh task, and follow the bilingual [first-use guide](docs/FIRST-USE.md). Back up external data before updating.
+English: Six independent MIT Codex plugins for Korean tech research, product design, accessible Canvas experiences, Windows screen tutorials, Codex diagnostics, and evidence-based chat status prefixes. Install only what you need, start a fresh task, and follow the bilingual [first-use guide](docs/FIRST-USE.md). Back up external data before updating.

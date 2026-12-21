@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "presenter": {
+      "command": "python",
+      "args": [
+        "-B",
+        "-X",
+        "utf8",
+        "./runtime/server.py"
+      ],
+      "cwd": "."
+    }
+  }
+}
