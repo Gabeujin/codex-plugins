@@ -842,6 +842,7 @@ def export(folder,out,source_hash,ss,rows,data,parent,edits,expected=None):
     import moderation
     regions,review_file,review_hash=moderation.load(folder,source_hash,data)
     if expected and review_hash!=expected:raise ValueError("Moderation plan changed")
+    transitions.exclude_masked(rows,regions)
     for s in ss:s["notice"]=data[0].get("notice",[0,0])
     layout(rows,ss,*data[0]["bounds"][2:])
     preflight(rows,*data[0]["bounds"][2:])

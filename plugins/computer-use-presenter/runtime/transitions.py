@@ -91,6 +91,16 @@ def interpolate(change,top,points):
         r.update(image=i,scroll=[top,k,shift,b-a])
 
 
+def exclude_masked(rows,regions):
+    # 재편집에서 새 가림 범위가 두 원본 사이에 걸리면 해당 전환 전체의 보간 해제
+    blocked={r["step"] for r in rows if "scroll" in r and any(
+        a<=r["scroll"][1] and b>=r["image"] for a,b,*_ in regions)}
+    for r in rows:
+        if r["step"] in blocked and "scroll" in r:
+            _,other,shift,total=r.pop("scroll")
+            if abs(shift)*2>=abs(total):r["image"]=other
+
+
 def translate(a,b,scroll):
     top,_,dy,total=scroll
     h,w=a.shape[:2]

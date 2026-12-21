@@ -22,6 +22,14 @@ class ScrollTests(unittest.TestCase):
                 scroll=row["scroll"]
                 np.testing.assert_array_equal(transitions.translate(a,b,scroll),view(start+scroll[2]))
 
+    def test_new_mask_on_revision(self):
+        rows=[dict(step=1,image=3,scroll=[10,6,2,10]),
+              dict(step=1,image=6,scroll=[10,7,9,10]),
+              dict(step=2,image=8,scroll=[10,9,1,10])]
+        transitions.exclude_masked(rows,[(4,5,0,0,40,40,None,None)])
+        self.assertEqual([r["image"] for r in rows],[3,7,8])
+        self.assertEqual(["scroll" in r for r in rows],[False,False,True])
+
     def test_cut(self):
         rng=np.random.default_rng(7)
         self.assertIsNone(transitions.displacement(*rng.integers(0,256,(2,400,500),dtype=np.uint8)))
