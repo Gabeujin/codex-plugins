@@ -10,6 +10,8 @@ async function test(){
    pressKey:async k=>{assert.equal(k,'Ctrl+Shift+b');keys++;bar=!bar}
   }
   const g=guard(app,44,{listWindows:async()=>closed?[]:[{id:44}]})
+  const before=app.getAXState
+  app.getAXState=async()=> (await before()).replace('2 text field','7 document (문서) 검색 아이콘 ID: view_1011\n2 text field')
   await g.prepare();await g.verify();assert.equal(bar,false);assert.ok(max)
   const read=app.getAXState
   app.getAXState=async()=> (await read()).replace('주소창 및 검색창 ID: view_1012','focused')
