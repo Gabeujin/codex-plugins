@@ -1,0 +1,24 @@
+{
+  "name": "computer-use-presenter",
+  "version": "1.0.0-alpha",
+  "license": "MIT",
+  "description": "Windows 화면 시연을 녹화하고 카메라와 강조 효과를 조절해 사용 가이드로 만듭니다.",
+  "author": {
+    "name": "Gabeujin"
+  },
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Computer Use Presenter",
+    "shortDescription": "화면 시연 녹화와 모션 편집",
+    "longDescription": "Windows 화면 시연을 녹화하고 카메라와 강조 효과를 조절해 사용 가이드로 만듭니다.",
+    "developerName": "Gabeujin",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive"
+    ],
+    "defaultPrompt": "화면을 온보딩하듯 시연하고 녹화가 끝나면 영상 옵션을 보여 주세요.",
+    "logo": "./assets/logo.svg",
+    "composerIcon": "./assets/logo.svg"
+  }
+}

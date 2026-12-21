@@ -1,0 +1,62 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시연 영상 검토</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101216;color:#f3f5fb;font:16px/1.6 "Malgun Gothic",sans-serif}main{max-width:1080px;margin:auto;padding:4vh 24px;display:grid;grid-template-columns:1fr 1fr;gap:48px}
+video{width:100%;max-height:89vh;background:#050608;border-radius:24px;position:sticky;top:4vh}
+section{padding:10px 0}header{display:flex;justify-content:space-between;align-items:center;color:#83b6ff;font-weight:700}h1{font-size:26px;line-height:1.4;margin:17px 0 28px}small,dt{color:#aab6c8;font-size:14px}dd{margin:4px 0 15px;word-break:keep-all}
+button{background:#232731;color:white;border:none;padding:12px;border-radius:12px;font:inherit;cursor:pointer}button:hover,button.active{background:#285ece}nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}nav button{flex:1;font-size:14px;white-space:nowrap}
+time{font:600 18px Consolas,monospace}hr{border:0;border-top:1px solid #303440;margin:24px 0}textarea{font:inherit;width:100%;background:#1c1f26;color:#f3f5fb;padding:14px;border:1px solid #424b5c;border-radius:12px;resize:vertical}
+#note:not(:empty){padding:12px;background:#a2182b;border-radius:12px;white-space:pre-wrap}#edit{width:100%;background:#2258c4;margin-bottom:12px} @media(max-width:760px){main{grid-template-columns:1fr;gap:8px;padding:14px}video{max-height:52vh;top:0}}
+main>*{min-width:0}dd,h1,button{overflow-wrap:anywhere}button:focus-visible,textarea:focus-visible{outline:3px solid #ffd46b;outline-offset:3px}
+@media(max-width:480px){nav button{white-space:normal;min-width:90px}video{position:static}dd{margin-left:0}}
+</style><main>
+<video aria-label="시연 영상" controls playsinline preload="auto" src="guide.mp4"></video>
+<section><header><span id="name"></span><time></time></header>
+<small id="origin"></small><nav aria-label="단계 선택"></nav><h1></h1><p id="note" role="status"></p>
+<dl><dt>현재 상황</dt><dd></dd><dt>이렇게 하는 이유</dt><dd></dd><dt>확인할 결과</dt><dd></dd></dl>
+<hr><button id="edit">여기서 멈추고 편집 요청 쓰기</button>
+<textarea aria-label="편집 요청" rows="4" placeholder="원하는 시점에서 위 버튼을 누르세요. 문구를 바꿔 복사한 다음 대화에 붙여 넣으세요."></textarea>
+<nav><button id="prev">이전 프레임</button><button id="next">다음 프레임</button><button id="copy">요청 복사</button></nav>
+<small role="status" id="msg">재생 위치는 현재 편집본을 기준으로 표시해요.</small></section></main>
+<script>
+const data=/*STORY*/, el=q=>document.querySelector(q),v=el('video'),box=el('textarea')
+if(data.captions?.length && window.VTTCue){
+ const track=v.addTextTrack('captions','한국어','ko')
+ for(const c of data.captions){
+  const text=c.text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+  track.addCue(new VTTCue(c.start/data.fps,c.end/data.fps,text))
+ }
+ track.mode='showing'
+}
+const phase={press:'클릭',typing:'입력',intro:'시작',guide:'안내',focus:'클릭',change:'화면 변화',result:'결과',outro:'마무리',pause:'정지 멘트'}
+const stamp=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+(s%60).toFixed(3).padStart(6,'0')
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('textarea,input,select,video')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(frame()+(e.key==='ArrowLeft'?-1:1))}
+})
+const frame=()=>Math.min(data.frames.length-1,Math.floor(v.currentTime*data.fps+.0001))
+function seek(f){v.pause();v.currentTime=(Math.min(data.frames.length-1,Math.max(0,f))+.5)/data.fps}
+for(const c of data.cuts.filter(c=>['guide','pause'].includes(c.phase))){
+ const b=document.createElement('button');b.textContent=(c.phase==='pause'?'멘트':c.step+'단계')+'  '+(c.first/data.fps).toFixed(1)+'초'
+ b.onclick=()=>seek(c.first);b.dataset.first=c.first;el('nav').append(b)
+}
+function refresh(){
+ const f=frame(),c=data.cuts.find(c=>c.first<=f&&c.end>f)
+ el('time').textContent=stamp(f/data.fps)
+ el('#origin').textContent='원본 '+stamp(data.frames[f]/1000)+'  ·  '+f+'번 프레임'
+ el('#name').textContent=data.name+'   /   '+c.step+'단계   ·   '+phase[c.phase]
+ el('h1').textContent=c.action;el('#note').textContent=c.note?.text||''
+ document.querySelectorAll('dd').forEach((e,i)=>e.textContent=[c.context,c.meaning,c.result][i])
+ el('nav').querySelectorAll('button').forEach(b=>{
+  const active=+b.dataset.first===c.first
+  b.classList.toggle('active',active)
+  if(active)b.setAttribute('aria-current','step')
+  else b.removeAttribute('aria-current')
+ })
+}
+el('#prev').onclick=()=>seek(frame()-1);el('#next').onclick=()=>seek(frame()+1)
+el('#edit').onclick=()=>{v.pause();box.value=data.name+' '+stamp(frame()/data.fps)+' ('+frame()+'번 프레임)에서 3초간 멈추고, 빨간 배경에 흰색으로 “안내 문구”를 표시해 줘.';box.focus();let n=box.value.indexOf('안내 문구');box.setSelectionRange(n,n+5)}
+el('#copy').onclick=async()=>{box.select();try{await navigator.clipboard.writeText(box.value);el('#msg').textContent='복사했어요. 대화에 붙여 넣으세요.'}catch{el('#msg').textContent='Ctrl+C로 복사하세요.'}}
+for(const e of ['timeupdate','seeked','loadedmetadata','pause'])v.addEventListener(e,refresh)
+refresh()
+</script></html>

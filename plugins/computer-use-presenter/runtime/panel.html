@@ -1,0 +1,95 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영상 생성 옵션</title><style>
+*{box-sizing:border-box}body{margin:0;color:#162033;background:#fff;font:14px/1.5 system-ui,'Malgun Gothic',sans-serif;word-break:keep-all}
+main{padding:20px;max-width:680px;margin:auto}header{display:flex;align-items:center;gap:12px}header i{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;color:white;background:#3568ed}
+h1{font-size:20px;margin:0}p{color:#5c697d;margin:5px 0 16px}fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+label{display:flex;flex-direction:column;gap:7px;font-weight:600;min-width:0}
+input,select,button{font:inherit;min-height:39px;border:1px solid #dbe1ec;border-radius:11px;color:inherit;padding:7px 10px;background:#f6f8fb;max-width:100%;font-weight:500}
+input[type=checkbox]{width:22px;align-self:start;accent-color:#3366ea;margin:0}
+footer{display:flex;gap:8px;margin-top:18px}button{cursor:pointer;font-weight:700}button[type=submit]{background:#305fee;color:white;border-color:transparent;flex:1}
+button:disabled{opacity:.55;cursor:default}#status{margin:12px 0 0;font-size:13px}section{height:88px;background:#10192a;border-radius:14px;overflow:hidden;display:grid;place-items:center;margin-bottom:16px}
+#target{display:flex;align-items:center;gap:9px;padding:8px 21px;color:white;background:#273957;border:2px solid #77baff;border-radius:13px;font-weight:700;position:relative}
+#pulse{width:16px;height:16px;border-radius:50%;background:white}
+@media(prefers-color-scheme:dark){body{background:#191b21;color:#f1f4fa}p{color:#a7b4c6}select,input,button{background:#242933;border-color:#393f4d}}
+@media(max-width:355px){fieldset{grid-template-columns:1fr}}
+</style><main>
+<header><i aria-hidden="true">▶</i><h1>영상 생성 옵션</h1></header>
+<p>마지막으로 선택한 값을 불러와요. 미리보기는 예시입니다.</p>
+<section aria-hidden="true"><div id="target"><span id="pulse"></span><span id="label">다음 단계</span></div></section>
+<form><select aria-label="사용 목적" id="purpose" disabled style="width:100%;margin-bottom:16px"><option value="">마지막 설정</option><option value="guide">사용 가이드</option><option value="ojt">신입 교육 · OJT</option><option value="release">신규 기능 배포 안내</option><option value="intro">프로그램 소개</option></select><div id="gallery" style="display:flex;gap:6px;flex-wrap:wrap;margin:12px 0" aria-label="강조 모양"></div><fieldset disabled></fieldset><footer><button type="button" id="cancel">취소</button><button disabled type="submit">이 설정으로 만들기</button></footer></form>
+<p role="status" id="status">저장된 설정을 확인하고 있어요.</p></main>
+<script>
+const spec=/*SCHEMA*/, $=s=>document.querySelector(s), form=$('form'), statusLine=$('#status')
+const names={character:'한 글자씩',whole:'한 번에',explicit:'클릭 과정 강조',compact:'간결하게',brackets:'포커스 코너',underline:'밑줄',orbit:'궤도',plain:'기본 테두리',smooth:'부드럽게',cinematic:'긴 호흡',steady:'고정',midnight:'미드나이트',ice:'아이스 블루',mono:'흑백',ripple:'물결',dot:'점',none:'없음'}
+for(const [k,v] of Object.entries(spec.properties)){
+ const row=document.createElement('label');row.textContent=v.title
+ const field=document.createElement(v.enum?'select':'input');field.name=k
+ if(v.enum)for(const value of v.enum)field.add(new Option(names[value],value))
+ else if(v.type==='boolean')field.type='checkbox'
+ else Object.assign(field,{type:'number',min:v.minimum,max:v.maximum,step:'any',required:true})
+ row.append(field);$('fieldset').append(row)
+}
+for(const [i,g] of ['brackets','underline','orbit','plain'].entries()){
+ const b=document.createElement('button')
+ b.type='button'
+ b.textContent=['⌜  ⌟','▁','◎','□'][i]+'  '+names[g]
+ b.onclick=()=>{const target=form.elements.graphic;if(!target.matches(':disabled')){target.value=g;target.dispatchEvent(new Event('change',{bubbles:true}));preview()}}
+ $('#gallery').append(b)
+}
+function selected(){
+ return Object.fromEntries([...$('fieldset').querySelectorAll('input,select')].map(x=>[x.name,x.type==='checkbox'?x.checked:x.type==='number'?x.valueAsNumber:x.value]))
+}
+function preview(){
+ if(!form.checkValidity())return
+ const s=selected(),box=$('#target'),dot=$('#pulse')
+ box.style.borderRadius=s.graphic==='orbit'?'50%':s.graphic==='brackets'?'6px':'12px'
+ box.style.boxShadow=s.graphic==='underline'?'0 5px 0 #71baff':s.graphic==='orbit'?'0 0 0 4px #71baff88':'none'
+ box.style.borderColor={midnight:'#77baff',ice:'#4ef1ef',mono:'#fff'}[s.style]
+ $('section').style.background='rgb(22 31 51 / '+(0.42+s.dim/150)+')'
+ $('#label').textContent=s.labels?'다음 단계':'▶'
+ dot.hidden=s.pointer==='none'
+ for(const e of [box,dot])e.getAnimations().forEach(a=>a.cancel())
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const time=s.transition*1000/s.speed
+ if(s.motion!=='steady')box.animate([{transform:'scale(.9)'},{transform:'scale('+s.zoom+')'}],{duration:time*(s.motion==='cinematic'?1.38:1),easing:'cubic-bezier(.4,0,.23,1)',direction:'alternate',iterations:2})
+ if(s.motion!=='steady' && s.pointer==='ripple')dot.animate([{boxShadow:'0 0 0 0 #fff9'},{boxShadow:'0 0 0 14px #fff0'}],{duration:750/s.speed,iterations:2})
+}
+let done=false,ready=false,original,baseline
+const presets=/*PRESETS*/
+$('#purpose').onchange=e=>{ready=false;load(presets[e.target.value]||original)}
+function load(data){
+ if(!data || done || ready)return
+ for(const key of Object.keys(spec.properties)){
+  const f=form.elements.namedItem(key)
+  if(f.type==='checkbox')f.checked=data[key];else f.value=data[key]
+ }
+ original??=data;$('#purpose').disabled=false;ready=true;$('fieldset').disabled=false;$('[type=submit]').disabled=false
+ statusLine.textContent='선택한 옵션만 이 PC에 저장해요.';preview()
+}
+function send(method,params,id){parent.postMessage({jsonrpc:'2.0',method,params,id},'*')}
+function finish(message){done=true;$('#purpose').disabled=true;$('fieldset').disabled=true;$('footer').hidden=true;$('footer').style.display='none';statusLine.textContent=message}
+form.oninput=e=>{if(e.target.id!=='purpose')preview()}
+$('#cancel').onclick=()=>{send('ui/update-model-context',{content:[{type:'text',text:'옵션 선택 취소. 렌더링하지 마세요.'}]},6);finish('취소했어요. 설정은 바뀌지 않았어요.')}
+form.onsubmit=e=>{
+ e.preventDefault();if(!ready||done)return
+ const args=selected();if(!baseline)return;args.expected=baseline;$('#purpose').disabled=true;$('fieldset').disabled=true;$('[type=submit]').disabled=true;$('#cancel').disabled=true
+ send('tools/call',{name:'presenter_apply',arguments:args},2)
+}
+window.addEventListener('message',e=>{
+ if(e.source!==parent||done)return
+ const m=e.data||{}
+ if(m.id===1&&m.result){send('ui/notifications/initialized',{});send('tools/call',{name:'presenter_defaults',arguments:{}},3)}
+ if(m.method==='ui/notifications/tool-result'&&!done){const data=m.params?.structuredContent;if(data?.options){baseline=data.baseline||data.options;ready=false;load(data.options)}}
+ if(m.id===3&&!ready){baseline=m.result?.structuredContent?.options;load(baseline)}
+ if(m.id===2){
+  if(m.result?.structuredContent?.status==='conflict'){finish('다른 창에서 설정이 바뀌었어요. 옵션을 다시 열어 주세요.');return}
+  if(m.result?.structuredContent?.status==='accepted'){
+   send('ui/update-model-context',{content:[{type:'text',text:'영상 옵션 저장 완료. 현재 녹화의 로컬 렌더링에 적용할 설정 '+JSON.stringify(m.result.structuredContent.options)}]},4)
+   finish('설정을 저장했어요. 대화에서 렌더링을 이어갈 수 있어요.')
+   send('ui/message',{role:'user',content:[{type:'text',text:'방금 저장한 옵션으로 현재 로컬 시연 영상을 만들어 주세요.'}]},5)
+  }else{$('#purpose').disabled=false;$('fieldset').disabled=false;$('[type=submit]').disabled=false;$('#cancel').disabled=false;statusLine.textContent='저장하지 못했어요. 입력값을 확인해 주세요.'}
+ }
+})
+send('ui/initialize',{appInfo:{name:'Presenter',version:'1.0.0-alpha'},appCapabilities:{},protocolVersion:'2026-01-26'},1)
+new ResizeObserver(()=>send('ui/notifications/size-changed',{height:document.querySelector('main').offsetHeight})).observe(document.querySelector('main'))
+</script></html>

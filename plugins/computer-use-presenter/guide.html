@@ -1,0 +1,392 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presenter · 모션 가이드</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5fa;color:#142237;font:16px/1.65 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all}main{max-width:1000px;padding:5vw 24px;margin:auto}header{font-weight:700;color:#235ed2}h1{font-size:clamp(30px,5vw,50px);line-height:1.25;letter-spacing:-.06em;margin:24px 0}h2{letter-spacing:-.04em}section{display:grid;grid-template-columns:1fr 1fr;gap:22px}article{padding:24px;background:white;border-radius:22px;min-width:0}aside{background:linear-gradient(135deg,#112039,#243753);border-radius:15px;padding:56px 10px;text-align:center}svg{width:min(100%,260px);overflow:visible}button{background:#edf2fc;color:#193864;border:none;border-radius:10px;font:inherit;cursor:pointer;padding:9px 13px;margin:4px 2px}button[aria-pressed=true]{background:#205acf;color:white}code,pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#214a9e}li{padding:6px}ol{padding-left:22px}small{color:#41556e}footer{margin:24px 0}a{color:#174eba}path{stroke:#65afff;stroke-width:4;stroke-linecap:round;fill:none;stroke-dasharray:1;animation:reveal 2.4s ease-in-out infinite}@keyframes reveal{0%,100%{stroke-dashoffset:1;opacity:0}40%,75%{stroke-dashoffset:0;opacity:1}}@media(max-width:760px){section{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){path{animation:none}}
+</style><main><header>COMPUTER USE PRESENTER　/　1.0.0-alpha</header>
+<h1>작업하던 화면으로<br>첫 가이드를 만들어 보세요.</h1>
+<section><article><h2>시연을 시작하려면</h2><ol></ol><small>대화에서 이렇게 요청해 보세요.</small><p id="example"></p></article>
+<article><h2>모션 리포트</h2><aside><svg viewBox="0 0 260 100" role="img" aria-label="다음 버튼 강조 예시"><rect x="22" y="20" width="216" height="60" fill="#304869" rx="13" stroke="#8ebcf9"/><text x="130" y="57" text-anchor="middle" fill="white" font-weight="bold">다음 단계</text><g></g></svg></aside><nav></nav><p aria-live="polite" id="desc"></p><small>구간 편집용 JSON</small><pre></pre></article></section>
+<h2>입력과 영상 설정</h2><article id="fields"></article><footer><p id="privacy"></p><a href="runtime/guide.json">기능 JSON</a> · <a href="README.md">설치 방법</a></footer></main>
+<script>const data={
+  "name": "Computer Use Presenter",
+  "version": "1.0.0-alpha",
+  "language": "ko",
+  "platform": "Windows",
+  "protocol": "JSON-RPC 2.0",
+  "transport": "MCP stdio",
+  "requires": [
+    "Python 3.11+ with tkinter",
+    "FFmpeg libx264",
+    "requirements.txt",
+    ".NET Framework 4.8",
+    "Computer Use host for live control"
+  ],
+  "commands": [
+    "python -B runtime/studio.py guide",
+    "python -B tests/test_local.py"
+  ],
+  "steps": [
+    "작업하던 대화에서 Presenter를 선택하고 시연할 범위를 알려 주세요.",
+    "브라우저 창을 최대화하고 주소창과 강조 위치를 확인합니다. 촬영을 위해 숨긴 즐겨찾기 모음은 종료 후 복원합니다.",
+    "Codex에서 Skydive 사용을 원하면 녹화 전에 지원 여부와 약관 동의, 이번 촬영 승인을 확인합니다.",
+    "녹화 시작 창에서 예를 누르세요. 30초 무응답은 취소됩니다.",
+    "녹화 후 광고와 선정적·폭력적인 배너를 검토합니다. 기본은 블러이며 배너 처리 선택에서 홍보 이미지나 문구로 바꿀 수 있습니다.",
+    "옵션을 조정하거나 30초 기다리면 표시된 값으로 제작합니다. 편집 중에는 기다립니다.",
+    "동작 줄이기를 선택하면 화면 확대와 클릭 효과를 끌 수 있습니다. 검토 페이지에서 한국어 자막을 켜거나 끌 수 있습니다."
+  ],
+  "examples": [
+    "이 화면에서 신청 방법을 한 글자씩 입력하며 시연해 줘.",
+    "2초부터 1.5초 동안 입력란에 밑줄을 그어 줘.",
+    "7초에 3초간 멈추고 빨간 안내문을 보여 줘."
+  ],
+  "options": {
+    "type": "object",
+    "properties": {
+      "speed": {
+        "type": "number",
+        "title": "재생 속도 · 배율",
+        "minimum": 0.5,
+        "maximum": 2,
+        "default": 1.12
+      },
+      "motion": {
+        "type": "string",
+        "title": "카메라 움직임",
+        "enum": [
+          "smooth",
+          "cinematic",
+          "steady"
+        ],
+        "default": "smooth"
+      },
+      "zoom": {
+        "type": "number",
+        "title": "최대 확대 · 배율",
+        "minimum": 1,
+        "maximum": 1.65,
+        "default": 1.24
+      },
+      "transition": {
+        "type": "number",
+        "title": "전환 시간 · 초",
+        "minimum": 0.35,
+        "maximum": 2,
+        "default": 1.15
+      },
+      "style": {
+        "type": "string",
+        "title": "강조 스타일",
+        "enum": [
+          "midnight",
+          "ice",
+          "mono"
+        ],
+        "default": "midnight"
+      },
+      "dim": {
+        "type": "number",
+        "title": "주변 어둡기 · %",
+        "minimum": 0,
+        "maximum": 85,
+        "default": 53
+      },
+      "pointer": {
+        "type": "string",
+        "title": "클릭 표시",
+        "enum": [
+          "ripple",
+          "dot",
+          "none"
+        ],
+        "default": "ripple"
+      },
+      "labels": {
+        "type": "boolean",
+        "title": "단계별 말풍선",
+        "default": true
+      },
+      "typing": {
+        "type": "string",
+        "title": "다음 시연 · 입력",
+        "enum": [
+          "character",
+          "whole"
+        ],
+        "default": "character"
+      },
+      "selection": {
+        "type": "string",
+        "title": "다음 시연 · 선택",
+        "enum": [
+          "explicit",
+          "compact"
+        ],
+        "default": "explicit"
+      },
+      "graphic": {
+        "type": "string",
+        "title": "그래픽",
+        "enum": [
+          "brackets",
+          "underline",
+          "orbit",
+          "plain"
+        ],
+        "default": "brackets"
+      },
+      "cursorSize": {
+        "type": "number",
+        "title": "커서 크기 · 배율",
+        "minimum": 0.6,
+        "maximum": 1.8,
+        "default": 1
+      },
+      "curve": {
+        "type": "number",
+        "title": "커서 곡률",
+        "minimum": 0,
+        "maximum": 0.45,
+        "default": 0.16
+      },
+      "travel": {
+        "type": "number",
+        "title": "커서 이동 속도",
+        "minimum": 0.9,
+        "maximum": 2,
+        "default": 1
+      },
+      "narration": {
+        "type": "boolean",
+        "title": "내레이션 사용 (기본 Windows 한국어)",
+        "default": true
+      }
+    },
+    "required": [
+      "speed",
+      "motion",
+      "zoom",
+      "transition",
+      "style",
+      "dim",
+      "pointer",
+      "labels",
+      "typing",
+      "selection",
+      "graphic",
+      "cursorSize",
+      "curve",
+      "travel",
+      "narration"
+    ]
+  },
+  "presets": {
+    "guide": {
+      "speed": 1.12,
+      "motion": "smooth",
+      "zoom": 1.24,
+      "transition": 1.15,
+      "style": "midnight",
+      "dim": 53,
+      "pointer": "ripple",
+      "labels": true,
+      "typing": "character",
+      "selection": "explicit",
+      "graphic": "brackets",
+      "cursorSize": 1,
+      "curve": 0.16,
+      "travel": 1,
+      "narration": true
+    },
+    "ojt": {
+      "speed": 0.75,
+      "motion": "smooth",
+      "zoom": 1.32,
+      "transition": 1.45,
+      "style": "midnight",
+      "dim": 63,
+      "pointer": "ripple",
+      "labels": true,
+      "typing": "character",
+      "selection": "explicit",
+      "graphic": "brackets",
+      "cursorSize": 1,
+      "curve": 0.16,
+      "travel": 1,
+      "narration": true
+    },
+    "release": {
+      "speed": 1.18,
+      "motion": "smooth",
+      "zoom": 1.16,
+      "transition": 0.85,
+      "style": "ice",
+      "dim": 53,
+      "pointer": "dot",
+      "labels": true,
+      "typing": "character",
+      "selection": "explicit",
+      "graphic": "brackets",
+      "cursorSize": 1,
+      "curve": 0.16,
+      "travel": 1,
+      "narration": true
+    },
+    "intro": {
+      "speed": 0.93,
+      "motion": "cinematic",
+      "zoom": 1.3,
+      "transition": 1.4,
+      "style": "midnight",
+      "dim": 42,
+      "pointer": "ripple",
+      "labels": true,
+      "typing": "character",
+      "selection": "explicit",
+      "graphic": "brackets",
+      "cursorSize": 1,
+      "curve": 0.16,
+      "travel": 1,
+      "narration": true
+    }
+  },
+  "tools": [
+    "presenter_guide",
+    "presenter_plan",
+    "presenter_defaults",
+    "presenter_finish",
+    "presenter_panel",
+    "presenter_apply"
+  ],
+  "effects": [
+    {
+      "id": "brackets",
+      "title": "포커스 코너",
+      "description": "입력할 영역의 네 모서리를 짚습니다.",
+      "edit": {
+        "kind": "graphic",
+        "effect": "brackets",
+        "at": 2,
+        "seconds": 1.5
+      }
+    },
+    {
+      "id": "underline",
+      "title": "밑줄",
+      "description": "왼쪽에서 오른쪽으로 읽을 위치를 안내합니다.",
+      "edit": {
+        "kind": "graphic",
+        "effect": "underline",
+        "at": 2,
+        "seconds": 1.5
+      }
+    },
+    {
+      "id": "orbit",
+      "title": "궤도",
+      "description": "두 호가 선택할 버튼을 감쌉니다.",
+      "edit": {
+        "kind": "graphic",
+        "effect": "orbit",
+        "at": 2,
+        "seconds": 1.5
+      }
+    },
+    {
+      "id": "plain",
+      "title": "기본 테두리",
+      "description": "추가 장식 없이 기존 강조를 유지합니다.",
+      "edit": {
+        "kind": "graphic",
+        "effect": "plain",
+        "at": 2,
+        "seconds": 1.5
+      }
+    }
+  ],
+  "videoDirection": {
+    "cursor": "곡선 이동 후 클릭하고 선택 표시를 가리지 않게 비켜납니다. pointer none으로 끕니다.",
+    "camera": "입력, 선택, 첨부, 확정 장면에 따라 전환 시간을 조절합니다. steady는 카메라와 커서 이동을 줄입니다.",
+    "feedback": "첨부 서류 표시와 확인된 완료 결과를 보여 줍니다. graphic plain으로 추가 표시를 끕니다.",
+    "timecode": "글자별 시각은 로컬 mark 입력시각에 쉼표로 구분합니다. 개인 설정에 저장하지 않습니다.",
+    "cursorSettings": "cursorSize 0.6~1.8, travel 0.9~2, curve 0~0.45",
+    "audio": "Windows 한국어가 기본입니다. 장면별 모델은 별도 배정표로 지정하며 외부 전송에는 승인이 필요합니다."
+  },
+  "privacy": "작업물은 플러그인 외부에 보관합니다. 외부 음성 합성 승인 시 대사와 말투 지시가 제공자에게 전송됩니다. 미리듣기도 비용이 발생할 수 있습니다. 외부 합성은 매번 요청 수, 대사 글자 수, 예상 비용을 입력하고 승인해야 합니다. 같은 작업에서 대사와 모델, 목소리, 말투가 같으면 저장된 음성을 재사용합니다.",
+  "files": [
+    "guide.mp4",
+    "review.html",
+    "frames.json",
+    "timeline.json",
+    "story.json",
+    "motion.json",
+    "quality.json",
+    "guide.srt",
+    "narrated.mp4",
+    "speech.json"
+  ],
+  "audioSafety": {
+    "voices": {
+      "Gemini": [
+        "Kore",
+        "Fola",
+        "Puck"
+      ],
+      "OpenAI": [
+        "marin",
+        "cedar",
+        "alloy"
+      ]
+    },
+    "defaults": {
+      "requests": 0,
+      "characters": 0,
+      "estimatedUSD": 0
+    },
+    "batchMaximum": {
+      "requests": 100,
+      "characters": 8000,
+      "estimatedUSD": 10
+    },
+    "preview": "firstLine",
+    "automaticRetry": false,
+    "invoiceCap": false,
+    "defaultProvider": "windows",
+    "profiles": "%LOCALAPPDATA%/ComputerUsePresenter/providers.json",
+    "examples": {
+      "default": "windows",
+      "steps": {
+        "2": "guide",
+        "3": "intro",
+        "4": "mute"
+      }
+    },
+    "commands": [
+      "providers.py init",
+      "providers.py list",
+      "voices.py GUIDE --plan PLAN --check",
+      "voices.py GUIDE --plan PLAN",
+      "voices.py GUIDE --choose"
+    ],
+    "adapters": [
+      "Windows",
+      "OpenAI",
+      "Gemini",
+      "Compatible"
+    ],
+    "scope": "Local CLI only",
+    "keyStorage": "Environment only",
+    "planSchema": {
+      "default": "profile id",
+      "steps": {
+        "1": "profile id"
+      }
+    }
+  }
+},q=s=>document.querySelector(s)
+for(const item of data.steps){let li=document.createElement('li');li.textContent=item;q('ol').append(li)}
+q('#example').textContent=data.examples[0];q('#privacy').textContent=data.videoDirection.audio+' '+data.privacy
+const art=[['M42 15H15V38','M218 15H245V38','M15 62V85H42','M245 62V85H218'],['M22 87H238'],['M6 50A124 45 0 0 1 254 50','M254 50A124 45 0 0 1 6 50'],[]]
+data.effects.forEach((item,i)=>{let b=document.createElement('button');b.textContent=item.title;b.onclick=()=>{for(const e of document.querySelectorAll('button'))e.setAttribute('aria-pressed',String(e===b));q('g').replaceChildren();for(const d of art[i]){let p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('pathLength','1');q('g').append(p)}q('#desc').textContent=item.description;q('pre').textContent=JSON.stringify([item.edit],null,2)};q('nav').append(b)})
+q('button').click()
+for(const f of Object.values(data.options.properties)){let p=document.createElement('p');p.textContent=f.title+'　·　'+f.default+'　 /　'+(f.enum?.join(' · ')??(f.type==='boolean'?'켜기 · 끄기':f.minimum+' ~ '+f.maximum));q('#fields').append(p)}
+</script></html>

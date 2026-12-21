@@ -827,6 +827,170 @@
       "origin": "synthetic-fixture"
     },
     {
+      "path": "plugins/computer-use-presenter/.codex-plugin/plugin.json",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/.mcp.json",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/LICENSE",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/PRIVACY.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/README.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/THIRD_PARTY_NOTICES.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/assets/logo.svg",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/guide.html",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/requirements.txt",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/Cue.cs",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/dialogs.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/doctor.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/guide.json",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/moderation.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/motion.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/panel.html",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/prefs.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/providers.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/record.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/review.html",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/safety.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/server.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/spend.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/story.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/studio.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/runtime/voices.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/skills/presenter-studio/SKILL.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/skills/presenter-studio/browser.js",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/skills/presenter-studio/controls.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/skills/presenter-studio/editing.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/skills/presenter-studio/voice.md",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/browser_guard.cjs",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_direction.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_local.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_motion_floor.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_presenter_defaults.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_privacy.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_providers.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_spend.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_studio_motion.py",
+      "origin": "public-repository-change"
+    },
+    {
+      "path": "plugins/computer-use-presenter/tests/test_voice_choice.py",
+      "origin": "public-repository-change"
+    },
+    {
       "path": "plugins/k-tech-radar/.codex-plugin/plugin.json",
       "origin": "public-repository-change"
     },
