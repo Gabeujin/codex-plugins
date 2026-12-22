@@ -144,6 +144,34 @@ def flight(rows,ss,w,h):
     for i,r in enumerate(rows):
         r["camera"]=smooth[i].tolist()
 
+def path_limit(r,w,h):
+    if "cursor" not in r or "note" in r:return 1.
+    z,a,b=r["camera"]
+    u,v=r["cursor"]
+    # 원본에서 가장자리에 가까운 커서는 확대 전보다 여백이 줄지 않도록 제한
+    margin=max(98,55*r.get("cursorSize",1)+10)*min(w,h)/1080
+    limit=1.
+    for p,delta,extent in ((u,u*(z-1)-a,w),(v,v*(z-1)-b,h)):
+        if abs(delta)<1e-9:continue
+        space=p if delta<0 else extent-p
+        limit=min(limit,max(0,space-margin)/abs(delta))
+    return limit
+
+def fit_path(rows,w,h):
+    # 위험 구간 전후 0.4초 동안 확대율과 화면 이동량을 함께 조정
+    span=round(.4*FPS)
+    ramp=[ease(i/span) for i in range(span)]
+    factors=[1.]*len(rows)
+    for i,r in enumerate(rows):
+        limit=path_limit(r,w,h)
+        if limit>=1:continue
+        for j in range(max(0,i-span+1),min(len(rows),i+span)):
+            factors[j]=min(factors[j],limit+(1-limit)*ramp[abs(i-j)])
+    for r,t in zip(rows,factors):
+        if t<1:
+            z,a,b=r["camera"]
+            r["camera"]=[1+(z-1)*t,a*t,b*t]
+
 def direction(s):
     if "input" in s:return "typing"
     text=s.get("text","").lower()
@@ -644,6 +672,7 @@ def inspect_frames(rows,ss,w,h):
             x,y=r["cursor"]
             x,y=(x*z-a)*k,(y*z-b)*k
             if not (0<=x<W and 0<=y<H):errors.append([i,"offscreen"])
+            elif path_limit(r,w,h)<1-1e-7:errors.append([i,"cursor margin"])
             size=r.get("cursorSize",1)*min(W,H)/1080
             if "tip" in r and intersects(r["tip"],(x-6,y-6,x+47*size,y+60*size)):errors.append([i,"overlap"])
         if "tip" in r:
@@ -844,6 +873,7 @@ def export(folder,out,source_hash,ss,rows,data,parent,edits,expected=None):
     if expected and review_hash!=expected:raise ValueError("Moderation plan changed")
     transitions.exclude_masked(rows,regions)
     for s in ss:s["notice"]=data[0].get("notice",[0,0])
+    fit_path(rows,*data[0]["bounds"][2:])
     layout(rows,ss,*data[0]["bounds"][2:])
     preflight(rows,*data[0]["bounds"][2:])
     out.mkdir(parents=True,exist_ok=False)
@@ -925,7 +955,7 @@ def finish(folder,out,marks,prefs,overrides):
 
 def revise(old,out,edits):
     doc=read(old/"story.json")
-    if not edits or doc["fps"]!=FPS or doc.get("renderer_sha256") not in (digest(Path(__file__)),"6b1e29cd5081f37f9cd668983b2f6bb3225efc1a0620a70c0c7f58650bf595f7","ed35b0f38f62fdb90ea1bb404e1943a0512e3707ae7c9d79a29b6d8fef79b5ab","ae88c90ecc86fd6e48bc6ed490ec5b9f3cdea4ead2caf6895cbb917de80a1632","e29b1c19e29787348b28116cd3779e062b42c41d3fab1ae933d6c9fd7da0b365","af28e2e0b8384f125181ebd21a1c9ac34867fb0466b1713cc3d54c99f47565a0","f4f8e1684bee9bd479c62979885a4b1ab788d3a992b9218082ae6ad6ad7a5771","56970152e1cdf45e7894daa81acbc00ed5c3c6823cd04ab0a63c495c238a0924","4564af22f9c66f5252b4898dc2a5636e3f8422cd6c0748fc005ee0fab5be3f69","1d4667c8857727721ccb55156f908072fe6e213da606586e157e22e056c5b0bc","ed3aa7eff698f1e4d394ecde469255df4744037ef9324a77ff9f13d8c2484ba1"):raise ValueError("Empty edit or unsupported version")
+    if not edits or doc["fps"]!=FPS or doc.get("renderer_sha256") not in (digest(Path(__file__)),"9433c8f784cf1216e7fcff0302ebe9bcc43c1456088ff762bb1b19ea1c7ac0f7","6b1e29cd5081f37f9cd668983b2f6bb3225efc1a0620a70c0c7f58650bf595f7","ed35b0f38f62fdb90ea1bb404e1943a0512e3707ae7c9d79a29b6d8fef79b5ab","ae88c90ecc86fd6e48bc6ed490ec5b9f3cdea4ead2caf6895cbb917de80a1632","e29b1c19e29787348b28116cd3779e062b42c41d3fab1ae933d6c9fd7da0b365","af28e2e0b8384f125181ebd21a1c9ac34867fb0466b1713cc3d54c99f47565a0","f4f8e1684bee9bd479c62979885a4b1ab788d3a992b9218082ae6ad6ad7a5771","56970152e1cdf45e7894daa81acbc00ed5c3c6823cd04ab0a63c495c238a0924","4564af22f9c66f5252b4898dc2a5636e3f8422cd6c0748fc005ee0fab5be3f69","1d4667c8857727721ccb55156f908072fe6e213da606586e157e22e056c5b0bc","ed3aa7eff698f1e4d394ecde469255df4744037ef9324a77ff9f13d8c2484ba1"):raise ValueError("Empty edit or unsupported version")
     for name in ("frames.json","timeline.json","guide.mp4"):
         if digest(old/name)!=doc["sha256"][name]:raise ValueError("Changed parent "+name)
     folder=old.parent/"take"

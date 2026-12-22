@@ -90,6 +90,6 @@ window.addEventListener('message',e=>{
   }else{$('#purpose').disabled=false;$('fieldset').disabled=false;$('[type=submit]').disabled=false;$('#cancel').disabled=false;statusLine.textContent='저장하지 못했어요. 입력값을 확인해 주세요.'}
  }
 })
-send('ui/initialize',{appInfo:{name:'Presenter',version:'1.1.0-alpha'},appCapabilities:{},protocolVersion:'2026-01-26'},1)
+send('ui/initialize',{appInfo:{name:'Presenter',version:'1.2.0-alpha'},appCapabilities:{},protocolVersion:'2026-01-26'},1)
 new ResizeObserver(()=>send('ui/notifications/size-changed',{height:document.querySelector('main').offsetHeight})).observe(document.querySelector('main'))
 </script></html>
