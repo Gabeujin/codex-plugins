@@ -1,6 +1,6 @@
 """Local, source-frame moderation. No network or global asset paths."""
 from pathlib import Path
-import hashlib, re, time
+import bisect, hashlib, re, time
 import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
@@ -26,6 +26,10 @@ def audit(folder):
             draw.text((x+5,y+2),str(f["index"]),fill="white",font=story.font(16))
         with target.open("xb") as file:page.save(file,"JPEG",quality=90)
     print(root,key,len(frames),w,h)
+    times=[f["t"] for f in frames]
+    for i in range(1,1+sum(r["kind"]=="step" for r in data)):
+        observed=story.read(folder/("mark%05d.json"%i))["observed"]
+        print("step",i,"result frame",bisect.bisect_right(times,observed)-1)
 
 def replacement(root,item,w,h):
     mode=item.get("mode","blur")
@@ -53,7 +57,7 @@ def replacement(root,item,w,h):
     return cv.cvtColor(np.asarray(bg),cv.COLOR_RGB2BGR)
 
 def compile_plan(root,plan,key,count,w,h):
-    if set(plan)!={"source","reviewed","regions"} or plan["source"]!=key or plan["reviewed"] is not True:
+    if set(plan)-{"cues"}!={"source","reviewed","regions"} or plan["source"]!=key or plan["reviewed"] is not True:
         raise ValueError("Review all source frames before export")
     items=plan["regions"]
     if type(items)!=list or len(items)>256:raise ValueError("Invalid regions")
@@ -91,6 +95,13 @@ def apply(frame,index,regions):
 def register(folder,plan):
     data,frames,key=story.source(folder)
     regions=compile_plan(folder.parent,plan,key,len(frames),*data[0]["bounds"][2:])
+    marks=[story.read(folder/("mark%05d.json"%i)) for i in range(1,1+sum(r["kind"]=="step" for r in data))]
+    steps=story.scenes(data,marks)
+    for step,cue in zip(steps,plan.get("cues",[])):
+        if not isinstance(cue,dict) or not isinstance(cue.get("action"),str) or not cue["action"].strip():
+            raise ValueError("Missing reviewed action")
+        step["text"]=cue["action"]
+    story.review_cues(plan,steps,frames,*data[0]["bounds"][2:])
     doc=dict(plan=plan,assets=[r[-1] for r in regions])
     path=external(folder.parent/("moderation-%020d.json"%time.time_ns()))
     story.write(path,doc)

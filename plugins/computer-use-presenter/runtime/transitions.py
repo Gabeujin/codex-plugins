@@ -63,20 +63,19 @@ def plan(folder,rows,steps,frames,regions):
                 continue
         # 페이지 이동 중 내용이 거의 없는 로딩 화면만 건너뛰고 입력 과정은 유지
         cache={}
+        previous=change[0]["image"]
         for r in change:
             i=r["image"]
             if i<=first or i>=last:continue
             if i not in cache:
                 small=cv.imread(str(folder/("%06d.png"%i)),cv.IMREAD_REDUCED_GRAYSCALE_8)
                 cache[i]=small[len(small)//4:].std()<9
-            if cache[i]:r["image"]=last if "input" in s else first
-        for r in part:
-            if r["phase"] in ("result","outro") and r["image"]<last:
-                i=r["image"]
-                if i not in cache:
-                    small=cv.imread(str(folder/("%06d.png"%i)),cv.IMREAD_REDUCED_GRAYSCALE_8)
-                    cache[i]=small[len(small)//4:].std()<9
-                if cache[i]:r["image"]=last
+            if cache[i]:r["image"]=previous
+            else:previous=i
+        # 전환 끝에 검토한 화면이 이미 보이면 그 프레임부터 결과 안내 시작
+        for r in reversed(change):
+            if r["image"]!=last:break
+            r["phase"]="result"
 
 
 def interpolate(change,top,points):
