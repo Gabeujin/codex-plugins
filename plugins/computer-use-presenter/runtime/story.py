@@ -43,6 +43,51 @@ def source(folder):
         hashes.update(bytes.fromhex(digest(folder/("%06d.png"%i))))
     return data,frames,hashes.hexdigest()
 
+def review_cues(plan,steps,frames,w,h):
+    cues=plan.get("cues")
+    if type(cues)!=list or len(cues)!=len(steps) or not steps:
+        raise ValueError("Review each action and result with audit and moderate")
+    times=[f["t"] for f in frames]
+    for s,c in zip(steps,cues):
+        # 관찰 시점까지 녹화된 마지막 화면과 검토한 문구를 같은 단계에 연결
+        i=bisect.bisect_right(times,s["observed"])-1
+        if type(c)!=dict or set(c)!={"action","frame","visible","rect","result"} or c["action"]!=s["text"]:
+            raise ValueError("Review action for step "+str(s["id"]))
+        if type(c["frame"])!=int or i<0 or i!=c["frame"] or times[i]<=s.get("input",s["click"]):
+            raise ValueError("Review result frame for step "+str(s["id"]))
+        label,text=c["visible"],c["result"]
+        if not all(type(v)==str and v.isprintable() and v.strip()==v and 0<len(v)<=160 for v in (label,text)):
+            raise ValueError("Missing visible label or explanation")
+        if label not in text or text==c["action"]:
+            raise ValueError("Describe the visible result for step "+str(s["id"]))
+        x,y,rw,rh=c["rect"]
+        if not all(type(v)==int for v in (x,y,rw,rh)) or not (0<=x<x+rw<=w and 0<=y<y+rh<=h):
+            raise ValueError("Invalid evidence rectangle")
+        for region in plan["regions"]:
+            a,b,u,v=region["rect"]
+            if region["first"]<=i<=region["last"] and intersects((x,y,x+rw,y+rh),(a,b,a+u,b+v)):
+                raise ValueError("Masked result for step "+str(s["id"]))
+        s.update(result=text,proof=c)
+
+def check_results(report,rows,ss,w,h):
+    # 음성 길이에 맞춰 프레임을 추가한 뒤 최종 자막 구간과 검토한 원본을 대조
+    report["results"]=[]
+    seen=set()
+    for i,r in enumerate(rows):
+        if "note" in r or r["phase"] not in ("result","outro"):continue
+        s=ss[r["step"]-1]
+        c=s["proof"]
+        if s["id"] not in seen:
+            report["results"].append(dict(step=s["id"],start=i,frame=c["frame"]))
+            seen.add(s["id"])
+        if r["image"]!=c["frame"] or "scroll" in r:
+            report["issues"].append([i,"unverified result frame"])
+        x,y,rw,rh=c["rect"]
+        z,a,b=r["camera"]
+        if x*z<a or y*z<b or (x+rw)*z>a+w or (y+rh)*z>b+h:
+            report["issues"].append([i,"cropped result"])
+    if len(seen)!=len(ss):report["issues"].append([0,"missing result"])
+
 def scenes(data,marks):
     steps=[e for e in data if e["kind"]=="step"]
     if not steps or len(steps)!=len(marks): raise ValueError("Need one observation per cue")
@@ -75,9 +120,9 @@ def plan_step(s):
     yield from segment(s,96,start,c,"guide")
     if change>c:
         yield from segment(s,46,c,change,"focus","click")
-    end=min(s["until"],change+900)
+    end=s["observed"]
     yield from segment(s,54,change,end,"change","input" if change>c else "click")
-    yield from segment(s,78,end,max(end,s["observed"]),"result")
+    yield from segment(s,78,end,end,"result")
 
 def sample(part,speed):
     spans=[]
@@ -157,13 +202,18 @@ def path_limit(r,w,h):
         limit=min(limit,max(0,space-margin)/abs(delta))
     return limit
 
-def fit_path(rows,w,h):
+def fit_path(rows,w,h,steps=None):
     # 위험 구간 전후 0.4초 동안 확대율과 화면 이동량을 함께 조정
     span=round(.4*FPS)
     ramp=[ease(i/span) for i in range(span)]
     factors=[1.]*len(rows)
     for i,r in enumerate(rows):
         limit=path_limit(r,w,h)
+        # 다음 동작으로 카메라가 이동해도 현재 설명의 근거가 잘리지 않도록 양쪽 모서리 보호
+        if steps and "note" not in r and r["phase"] in ("result","outro"):
+            x,y,rw,rh=steps[r["step"]-1]["proof"]["rect"]
+            for corner in ((x,y),(x+rw,y+rh)):
+                limit=min(limit,path_limit(dict(camera=r["camera"],cursor=corner),w,h))
         if limit>=1:continue
         for j in range(max(0,i-span+1),min(len(rows),i+span)):
             factors[j]=min(factors[j],limit+(1-limit)*ramp[abs(i-j)])
@@ -200,7 +250,8 @@ def timed(s,ts):
             changes=ts[bisect.bisect_right(ts,c):bisect.bisect_right(ts,end)]
             for a,b in zip([c]+changes,changes+[end]):
                 if b>a:yield from segment(s,min(32,max(1,round((b-a)*.06))),a,b,"typing")
-    stop=min(s["observed"],max(end+1450,last))
+    # 결과를 확인한 시점까지 전환을 재생한 뒤 해당 화면에서 설명 시작
+    stop=s["observed"]
     yield from segment(s,96,last,stop,"change","input" if "input" in s else "")
     yield from segment(s,max(110,round((.45+len(s.get("result",""))/8.2)*FPS*s["options"]["speed"])),stop,s["observed"],"result")
 
@@ -651,7 +702,20 @@ def stream(pipe,folder,rows,ss,W,H,regions):
             if i<cue["end"] and "note" not in r:
                 top=s["y"]+s["height"]/2>raw.shape[0]*.78
                 margin=round(H*.077 if stop else H*.045)
-                paste(image,layer,(W-layer.shape[1])//2,margin if top else H-margin-layer.shape[0],1)
+                left=(W-layer.shape[1])//2
+                positions=[margin,H-margin-layer.shape[0]]
+                if not top:positions.reverse()
+                if r["phase"] in ("result","outro"):
+                    x,y,rw,rh=s["proof"]["rect"]
+                    z,dx,dy=r["camera"]
+                    k=W/raw.shape[1]
+                    box=[(x*z-dx)*k,(y*z-dy)*k,((x+rw)*z-dx)*k,((y+rh)*z-dy)*k]
+                    if stop and b>a:
+                        if box[1]<b and box[3]>a:raise ValueError("Notice covers evidence")
+                        if box[1]>=b:box[1],box[3]=box[1]-b+a,box[3]-b+a
+                    positions=[v for v in positions if not intersects(box,(left,v,left+layer.shape[1],v+layer.shape[0]))]
+                    if not positions:raise ValueError("Subtitle covers evidence")
+                paste(image,layer,left,positions[0],1)
         cached=key
         pipe.write(memoryview(image))
 
@@ -788,7 +852,7 @@ def soundtrack(out,rows,ss,plan=None,choose=False,prepared=None):
             samples=np.frombuffer(f.readframes(f.getnframes()),dtype="<i2")
         active=np.flatnonzero(np.abs(samples.astype(float))>100)
         if not len(active):raise ValueError("Silent narration")
-        raw=samples[:min(len(samples),active[-1]+1600)].tobytes()
+        raw=samples[max(0,active[0]-220):min(len(samples),active[-1]+1600)].tobytes()
         start=round((c["start"]+3)*rate/FPS)
         cap=round((c["end"]-2)*rate/FPS)-start
         if cap<rate*.45 or len(raw)>2*cap*1.28:
@@ -845,7 +909,11 @@ def verify_output(out,rows,ss):
     for cue in captions(rows,ss):
         if not cue["voice"]:continue
         samples=pcm[round(cue["start"]*22050/FPS):round(cue["end"]*22050/FPS)]
-        if np.count_nonzero(np.abs(samples.astype(float))>100)<1102:raise ValueError("Missing speech")
+        # 자막이 나타난 뒤 0.35초 이내에 음성이 시작하고 자막이 사라지기 전에 끝나는지 확인
+        active=np.flatnonzero(np.abs(samples.astype(float))>100)
+        if len(active)<1102:raise ValueError("Missing speech")
+        if active[0]>22050*.35 or active[-1]>=len(samples)-220:
+            raise ValueError("Speech outside cue at frame "+str(cue["start"]))
         levels.append(float(20*np.log10(np.sqrt(np.mean(samples.astype(float)**2))/32768)))
     # 완성된 MP4에서 자막을 다시 추출해 합성에 사용한 대사와 순서대로 대조
     cmd=[ffmpeg(),"-v","error","-xerror","-i",str(path)]
@@ -856,6 +924,8 @@ def verify_output(out,rows,ss):
         return [int(v[:2])*3600000+int(v[3:5])*60000+int(v[6:8])*1000+int(v[9:]) for line in text.splitlines() if " --> " in line for v in line.split(" --> ")]
     original=timing((out/"guide.srt").read_text("utf-8-sig"))
     actual=timing(embedded)
+    planned=[round(c[key]*1000/FPS) for c in captions(rows,ss) for key in ("start","end")]
+    if original!=planned:raise ValueError("Captions outside planned frames")
     if len(original)!=len(actual) or any(abs(a-b)>1 for a,b in zip(original,actual)):
         raise ValueError("Subtitle timing mismatch")
     import re
@@ -871,9 +941,15 @@ def export(folder,out,source_hash,ss,rows,data,parent,edits,expected=None):
     import moderation
     regions,review_file,review_hash=moderation.load(folder,source_hash,data)
     if expected and review_hash!=expected:raise ValueError("Moderation plan changed")
+    if parent is not None:
+        review_cues(read(folder.parent/review_file)["plan"],ss,[f for f in data if f["kind"]=="frame"],*data[0]["bounds"][2:])
+        for row in rows:
+            if "note" not in row and row["phase"] in ("result","outro"):
+                step=ss[row["step"]-1]
+                row.update(image=step["proof"]["frame"],source=step["observed"])
     transitions.exclude_masked(rows,regions)
     for s in ss:s["notice"]=data[0].get("notice",[0,0])
-    fit_path(rows,*data[0]["bounds"][2:])
+    fit_path(rows,*data[0]["bounds"][2:],steps=ss)
     layout(rows,ss,*data[0]["bounds"][2:])
     preflight(rows,*data[0]["bounds"][2:])
     out.mkdir(parents=True,exist_ok=False)
@@ -888,6 +964,7 @@ def export(folder,out,source_hash,ss,rows,data,parent,edits,expected=None):
     cuts=group(rows,ss,start)
     report=inspect_frames(rows,ss,*data[0]["bounds"][2:])
     check_motion(report,rows,ss,folder)
+    check_results(report,rows,ss,*data[0]["bounds"][2:])
     report["scrollFrames"]=sum("scroll" in r for r in rows)
     report["maskRegions"]=len(regions)
     for r in rows:
@@ -947,15 +1024,16 @@ def finish(folder,out,marks,prefs,overrides):
         s["text"]=title
         s["options"]=valid({**DEFAULTS,**prefs,**change})
         if min(s["width"],s["height"])<=0:raise ValueError("Target dimensions")
-    rows=base_plan(ss,frames,data)
     import moderation
-    regions,_,review=moderation.load(folder,hashes,data)
+    regions,name,review=moderation.load(folder,hashes,data)
+    review_cues(read(folder.parent/name)["plan"],ss,frames,*data[0]["bounds"][2:])
+    rows=base_plan(ss,frames,data)
     transitions.plan(folder,rows,ss,frames,regions)
     export(folder,out,hashes,ss,rows,data,None,[],review)
 
 def revise(old,out,edits):
     doc=read(old/"story.json")
-    if not edits or doc["fps"]!=FPS or doc.get("renderer_sha256") not in (digest(Path(__file__)),"9433c8f784cf1216e7fcff0302ebe9bcc43c1456088ff762bb1b19ea1c7ac0f7","6b1e29cd5081f37f9cd668983b2f6bb3225efc1a0620a70c0c7f58650bf595f7","ed35b0f38f62fdb90ea1bb404e1943a0512e3707ae7c9d79a29b6d8fef79b5ab","ae88c90ecc86fd6e48bc6ed490ec5b9f3cdea4ead2caf6895cbb917de80a1632","e29b1c19e29787348b28116cd3779e062b42c41d3fab1ae933d6c9fd7da0b365","af28e2e0b8384f125181ebd21a1c9ac34867fb0466b1713cc3d54c99f47565a0","f4f8e1684bee9bd479c62979885a4b1ab788d3a992b9218082ae6ad6ad7a5771","56970152e1cdf45e7894daa81acbc00ed5c3c6823cd04ab0a63c495c238a0924","4564af22f9c66f5252b4898dc2a5636e3f8422cd6c0748fc005ee0fab5be3f69","1d4667c8857727721ccb55156f908072fe6e213da606586e157e22e056c5b0bc","ed3aa7eff698f1e4d394ecde469255df4744037ef9324a77ff9f13d8c2484ba1"):raise ValueError("Empty edit or unsupported version")
+    if not edits or doc["fps"]!=FPS or doc.get("renderer_sha256") not in (digest(Path(__file__)),"57a876202eeaad8a5ba145386921d2b13043ac6210d46d93bc15d02078114c22","9433c8f784cf1216e7fcff0302ebe9bcc43c1456088ff762bb1b19ea1c7ac0f7","6b1e29cd5081f37f9cd668983b2f6bb3225efc1a0620a70c0c7f58650bf595f7","ed35b0f38f62fdb90ea1bb404e1943a0512e3707ae7c9d79a29b6d8fef79b5ab","ae88c90ecc86fd6e48bc6ed490ec5b9f3cdea4ead2caf6895cbb917de80a1632","e29b1c19e29787348b28116cd3779e062b42c41d3fab1ae933d6c9fd7da0b365","af28e2e0b8384f125181ebd21a1c9ac34867fb0466b1713cc3d54c99f47565a0","f4f8e1684bee9bd479c62979885a4b1ab788d3a992b9218082ae6ad6ad7a5771","56970152e1cdf45e7894daa81acbc00ed5c3c6823cd04ab0a63c495c238a0924","4564af22f9c66f5252b4898dc2a5636e3f8422cd6c0748fc005ee0fab5be3f69","1d4667c8857727721ccb55156f908072fe6e213da606586e157e22e056c5b0bc","ed3aa7eff698f1e4d394ecde469255df4744037ef9324a77ff9f13d8c2484ba1"):raise ValueError("Empty edit or unsupported version")
     for name in ("frames.json","timeline.json","guide.mp4"):
         if digest(old/name)!=doc["sha256"][name]:raise ValueError("Changed parent "+name)
     folder=old.parent/"take"
